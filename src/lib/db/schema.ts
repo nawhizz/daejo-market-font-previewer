@@ -1,5 +1,4 @@
-import { sql } from "drizzle-orm";
-import { pgTable, text, varchar, jsonb, timestamp } from "drizzle-orm/pg-core";
+import { index, sqliteTable, text } from "drizzle-orm/sqlite-core";
 import { z } from "zod";
 
 // Strict validation for memo styles to prevent XSS
@@ -12,14 +11,14 @@ export const memoStylesSchema = z.object({
     letterSpacing: z.string().regex(/^-?[0-9]*\.?[0-9]+em$/, "Letter spacing must be in em units"),
 }).strict();
 
-export const memos = pgTable("memos", {
-    id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+export const memos = sqliteTable("memos", {
+    id: text("id").primaryKey().notNull(),
     content: text("content").notNull(),
-    styles: jsonb("styles").notNull().$type<z.infer<typeof memoStylesSchema>>(),
-    bgColor: varchar("bg_color").notNull(),
-    authorName: varchar("author_name").default(""),
-    createdAt: timestamp("created_at").defaultNow().notNull(),
-});
+    styles: text("styles", { mode: "json" }).notNull().$type<z.infer<typeof memoStylesSchema>>(),
+    bgColor: text("bg_color").notNull(),
+    authorName: text("author_name"),
+    createdAt: text("created_at").notNull(),
+}, (table) => [index("idx_memos_created_at").on(table.createdAt)]);
 
 export const insertMemoSchema = z.object({
     content: z.string(),
@@ -30,3 +29,16 @@ export const insertMemoSchema = z.object({
 
 export type InsertMemo = z.infer<typeof insertMemoSchema>;
 export type Memo = typeof memos.$inferSelect;
+
+export type SavedMemoRow = {
+    id: string;
+    content: string;
+    styles: Memo["styles"];
+    bg_color: string;
+    author_name: string | null;
+    created_at: string;
+};
+
+export type SaveMemoResult =
+    | { success: true; data: SavedMemoRow[] }
+    | { success: false; error: string };

@@ -1,16 +1,22 @@
 "use server";
 
-import { supabase } from "@/lib/supabase/client";
-import { insertMemoSchema } from "@/lib/db/schema";
+import { randomUUID } from "node:crypto";
+import { ZodError } from "zod";
+import { getDatabase } from "@/lib/db";
+import { insertMemoSchema, memos, type SaveMemoResult } from "@/lib/db/schema";
 import sanitizeHtml from "sanitize-html";
 
-export async function saveMemo(formData: FormData) {
+export async function saveMemo(formData: FormData): Promise<SaveMemoResult> {
     try {
+        const styles = formData.get("styles");
+        if (typeof styles !== "string") {
+            return { success: false, error: "Invalid memo data: styles must be JSON" };
+        }
         const rawData = {
             content: formData.get("content"),
-            styles: JSON.parse(formData.get("styles") as string),
+            styles: JSON.parse(styles),
             bgColor: formData.get("bgColor"),
-            authorName: formData.get("authorName") as string || "",
+            authorName: formData.get("authorName") || "",
         };
 
         // Validate with Zod
@@ -22,33 +28,39 @@ export async function saveMemo(formData: FormData) {
             allowedAttributes: {},
         });
 
-        // Insert into Supabase
-        const { data, error } = await supabase
-            .from('memos')
-            .insert([{
-                content: sanitizedContent,
-                styles: validatedData.styles,
-                bg_color: validatedData.bgColor,
-                author_name: validatedData.authorName || null,
-            }])
-            .select();
+        const memo = getDatabase().db.insert(memos).values({
+            id: randomUUID(),
+            content: sanitizedContent,
+            styles: validatedData.styles,
+            bgColor: validatedData.bgColor,
+            authorName: validatedData.authorName || null,
+            createdAt: new Date().toISOString(),
+        }).returning().get();
 
-        if (error) {
-            console.error("Error saving memo:", error);
-            throw new Error("Failed to save memo");
-        }
-
-        return { success: true, data };
-    } catch (error: any) {
+        return {
+            success: true,
+            data: [{
+                id: memo.id,
+                content: memo.content,
+                styles: memo.styles,
+                bg_color: memo.bgColor,
+                author_name: memo.authorName,
+                created_at: memo.createdAt,
+            }],
+        };
+    } catch (error: unknown) {
         console.error("Error saving memo:", error);
 
-        if (error.errors) {
+        if (error instanceof ZodError) {
             return {
                 success: false,
-                error: "Invalid memo data: " + error.errors.map((e: any) => e.message).join(", ")
+                error: "Invalid memo data: " + error.issues.map(issue => issue.message).join(", ")
             };
         }
 
-        return { success: false, error: error.message || "Failed to save memo" };
+        if (error instanceof SyntaxError) {
+            return { success: false, error: "Invalid memo data: styles must be valid JSON" };
+        }
+        return { success: false, error: "Failed to save memo" };
     }
 }

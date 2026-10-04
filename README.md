@@ -4,11 +4,11 @@
 
 ![Next.js](https://img.shields.io/badge/Next.js-16.0-black)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5-blue)
-![Supabase](https://img.shields.io/badge/Supabase-Latest-green)
+![SQLite](https://img.shields.io/badge/SQLite-local-blue)
 
 **Repository**: [https://github.com/nawhizz/daejo-market-font-previewer](https://github.com/nawhizz/daejo-market-font-previewer)
 
-**Live Demo**: [https://daejo-market-font-previewer.vercel.app/](https://daejo-market-font-previewer.vercel.app/)
+현재 버전은 로컬 PC 또는 단일 서버의 SQLite 파일을 사용합니다.
 
 ## ✨ 주요 기능
 
@@ -26,7 +26,7 @@
   - 굵기 (보통/굵게)
   - 스타일 (보통/이탤릭)
 - 💾 **스마트 메모 저장**: 
-  - 작성한 메시지를 Supabase에 저장
+  - 작성한 메시지를 서버의 SQLite 파일에 저장
   - **작성자 이름(From.)** 입력 기능 (가독성 좋은 **Pretendard** 폰트 적용)
   - 저장 성공 시 자동으로 입력창과 스타일 초기화
 - 📋 **메모 목록**: 
@@ -48,8 +48,8 @@
 - **Fonts**: DaejoMarket (대조시장체), Pretendard (작성자 표시용)
 
 ### Backend
-- **Database**: Supabase PostgreSQL
-- **ORM/Client**: Supabase Client SDK (`@supabase/supabase-js`)
+- **Database**: SQLite (`better-sqlite3`)
+- **ORM**: Drizzle ORM
 - **Validation**: Zod
 - **Security**: sanitize-html (XSS 방지)
 
@@ -61,9 +61,9 @@
 
 ### 사전 요구사항
 
-- Node.js 18 이상
-- npm 또는 yarn
-- Supabase 계정 및 프로젝트
+- Node.js 24.x와 npm
+- DB 파일을 보관할 로컬 영구 디스크와 쓰기 권한
+- Windows에서는 native driver 설치 실패 시 Python과 Visual Studio C++ Build Tools가 필요할 수 있습니다.
 
 ### 1. 프로젝트 클론
 
@@ -75,36 +75,25 @@ cd daejo-market-font-previewer
 ### 2. 의존성 설치
 
 ```bash
-npm install
+npm ci
 ```
 
 ### 3. 환경 변수 설정
 
-`.env.local` 파일을 생성하고 다음 내용을 입력:
+`.env.example`을 참고해 `.env.local`을 생성합니다. 환경 파일이 없어도 아래 기본 경로를 사용합니다.
 
 ```env
-NEXT_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
-NEXT_PUBLIC_SUPABASE_ANON_KEY=your-anon-key
+SQLITE_DB_PATH=./data/market-font-lab.sqlite
 ```
 
-> Supabase 프로젝트의 URL과 anon key는 Supabase 대시보드 → Settings → API에서 확인할 수 있습니다.
+상대 경로는 저장소 루트 기준입니다. 운영 시에는 배포·재설치로 삭제되지 않는 디렉터리의 절대 경로를 권장합니다. 모든 명령은 저장소 루트에서 실행합니다.
 
-### 4. 데이터베이스 테이블 생성
+### 4. 데이터베이스 초기화
 
-Supabase SQL Editor에서 다음 쿼리를 실행:
+다음 명령이 DB 디렉터리와 파일을 생성하고 미적용 migration을 실행합니다. 최초 DB는 비어 있습니다. 반복 실행해도 기존 메모는 유지됩니다.
 
-```sql
-CREATE TABLE memos (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  content TEXT NOT NULL,
-  styles JSONB NOT NULL,
-  bg_color VARCHAR(7) NOT NULL,
-  author_name VARCHAR(100) NULL,
-  created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW() NOT NULL
-);
-
--- 인덱스 생성 (성능 최적화)
-CREATE INDEX idx_memos_created_at ON memos(created_at DESC);
+```bash
+npm run db:migrate
 ```
 
 ### 5. 개발 서버 실행
@@ -133,8 +122,7 @@ MarketFontLab/
 │   ├── hooks/            # React Hooks
 │   │   └── use-toast.ts  # Toast 알림
 │   └── lib/              # 유틸리티
-│       ├── supabase/     # Supabase 클라이언트
-│       ├── db/           # DB 스키마 (참고용)
+│       ├── db/           # SQLite 연결, schema, migration
 │       └── utils.ts      # 헬퍼 함수
 ├── public/               # 정적 파일
 │   ├── images/           # 이미지 리소스 (SVG)
@@ -153,28 +141,46 @@ MarketFontLab/
 
 ## 🚀 배포
 
-### 배포된 애플리케이션
+### 로컬 PC 또는 단일 서버
 
-이 프로젝트는 Vercel을 통해 자동으로 배포되어 있습니다:
-
-🔗 **[https://daejo-market-font-previewer.vercel.app/](https://daejo-market-font-previewer.vercel.app/)**
-
-### Vercel 배포 방법 (권장)
-
-1. Vercel 계정 연결 및 프로젝트 import
-2. 환경 변수 설정 (`.env.local` 내용)
-3. 자동 배포
+Node.js 24 환경에서 실행하며, SQLite 파일은 서버의 로컬 영구 디스크에 보관합니다. 동일 서버 접속자는 같은 메모를 조회합니다. Vercel Functions나 여러 서버에서 로컬 파일을 공유하는 운영 방식은 지원하지 않습니다.
 
 ```bash
+npm run db:migrate
 npm run build
 npm start
 ```
+
+앱은 DB 파일을 자동 생성하지 않습니다. 파일 누락 또는 미초기화 오류가 나면 `SQLITE_DB_PATH`와 `npm run db:migrate` 실행 여부를 확인합니다. build는 DB 없이도 가능하며 DB를 생성하거나 migration을 실행하지 않습니다. migration은 `tsx`를 사용하므로 설치 시 devDependencies도 포함합니다.
+
+### Schema 변경 및 검증
+
+```bash
+npm run db:generate
+npm run db:migrate
+npm test
+npx tsc --noEmit
+npm run lint
+```
+
+`drizzle/`의 SQL과 metadata는 Git에 포함합니다. 테스트는 임시 SQLite 파일을 사용하며 실제 메모를 변경하지 않습니다. 전체 lint에는 기존 `_legacy/`, UI 등의 오류가 있으므로 새 오류와 구분합니다.
+
+### 백업과 복원
+
+```bash
+npm run db:backup -- ./data/backups/market-font-lab-20261004.sqlite
+```
+
+백업 명령은 SQLite backup API로 WAL의 변경 내용까지 포함한 일관된 파일을 만듭니다. 기존 출력 파일은 덮어쓰지 않습니다. 실행 중인 DB 파일만 직접 복사하지 마세요.
+
+복원할 때는 앱과 DB를 사용하는 모든 프로세스를 종료하고 현재 DB를 백업합니다. 복원 파일을 **새 경로**에 복사한 뒤 `.env.local`의 `SQLITE_DB_PATH`를 그 경로로 변경합니다. `npm run db:migrate` 후 서버를 시작해 메모를 확인합니다. 원래 파일은 복원 검증이 끝날 때까지 보존합니다. 운영 백업은 별도 디스크에도 보관합니다.
 
 ## 🔒 보안
 
 - **XSS 방지**: `sanitize-html`을 사용하여 사용자 입력 검증
 - **입력 검증**: Zod 스키마를 통한 서버 측 유효성 검사
-- **Supabase RLS**: Row Level Security 설정 가능
+- **DB 접근**: Server Actions를 통해서만 접근하며 SQLite 파일과 백업은 공개 디렉터리(`public/`)에 두지 않습니다. 서버 계정의 파일 권한으로 보호합니다.
+- **환경 설정**: DB 경로는 서버 전용 `SQLITE_DB_PATH`를 사용합니다. 환경 파일과 DB·WAL·SHM 파일은 Git에서 제외합니다.
 
 ## 📝 라이선스
 

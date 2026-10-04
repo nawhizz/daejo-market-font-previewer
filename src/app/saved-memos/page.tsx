@@ -3,11 +3,12 @@ import { Button } from "@/components/ui/button";
 import Link from "next/link";
 import Image from "next/image";
 import { getMemos } from "@/actions/get-memos";
+import type { Memo } from "@/lib/db/schema";
 
 export const dynamic = 'force-dynamic';
 
 export default async function SavedMemos() {
-    let savedMemos: any[] = [];
+    let savedMemos: Memo[] = [];
     let error = null;
 
     try {
@@ -46,7 +47,7 @@ export default async function SavedMemos() {
                         data-testid="container-saved-memos"
                     >
                         {savedMemos.map((memo) => {
-                            const styles = memo.styles as any;
+                            const styles = memo.styles;
                             // Use saved font size but ensure it's readable in the grid
                             const safeFontSize = parseInt(styles.fontSize) || 24;
                             // Clamp font size for the card view to prevent overflow issues
