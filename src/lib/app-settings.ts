@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { memoStylesSchema } from "./memo-schema";
 import type { MemoDatabase } from "./memo-service";
+import { runAppMutation } from "./app-operations";
 
 export const appSettingsSchema = z.object({
     styles: memoStylesSchema,
@@ -25,10 +26,10 @@ export function createSettingsService(getDatabase: () => Promise<MemoDatabase>) 
         async saveSettings(settings: AppSettings): Promise<void> {
             const data = appSettingsSchema.parse(settings);
             const database = await getDatabase();
-            await database.execute(
+            await runAppMutation(() => database.execute(
                 "INSERT INTO app_settings (id, styles, bg_color) VALUES (1, ?, ?) ON CONFLICT(id) DO UPDATE SET styles = excluded.styles, bg_color = excluded.bg_color",
                 [JSON.stringify(data.styles), data.bgColor],
-            );
+            ));
         },
     };
 }

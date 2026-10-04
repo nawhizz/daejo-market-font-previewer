@@ -1,5 +1,6 @@
 import { ZodError } from "zod";
 import { insertMemoSchema, memoStylesSchema, type Memo, type SaveMemoResult, type SavedMemoRow } from "./memo-schema";
+import { runAppMutation } from "./app-operations";
 
 // The same parameterized statements run in Tauri and real SQLite integration tests.
 export interface MemoDatabase {
@@ -22,17 +23,25 @@ export function createMemoService(getDatabase: () => Promise<MemoDatabase>, sani
                     styles: JSON.parse(styles),
                     bgColor: formData.get("bgColor"),
                     authorName: formData.get("authorName") || "",
+                    fontId: formData.get("fontId") || undefined,
                 });
                 const row: SavedMemoRow = {
                     id: crypto.randomUUID(), content: sanitize(data.content), styles: data.styles,
                     bg_color: data.bgColor, author_name: data.authorName || null,
                     created_at: new Date().toISOString(),
+                    font_id: data.fontId,
                 };
                 const database = await getDatabase();
-                await database.execute(
-                    "INSERT INTO memos (id, content, styles, bg_color, author_name, created_at) VALUES (?, ?, ?, ?, ?, ?)",
-                    [row.id, row.content, JSON.stringify(row.styles), row.bg_color, row.author_name, row.created_at],
-                );
+                await runAppMutation(async () => {
+                    if (row.font_id !== "builtin:daejo") {
+                        const fonts = await database.select<{ id: string }[]>("SELECT id FROM assets WHERE id = ? AND kind = 'font'", [row.font_id]);
+                        if (fonts.length !== 1) throw new Error("Saved font is unavailable");
+                    }
+                    await database.execute(
+                        "INSERT INTO memos (id, content, styles, bg_color, author_name, created_at, font_id) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                        [row.id, row.content, JSON.stringify(row.styles), row.bg_color, row.author_name, row.created_at, row.font_id],
+                    );
+                });
                 return { success: true, data: [row] };
             } catch (error) {
                 console.error("Error saving memo:", error);
@@ -48,10 +57,10 @@ export function createMemoService(getDatabase: () => Promise<MemoDatabase>, sani
         async getMemos(): Promise<Memo[]> {
             try {
                 const database = await getDatabase();
-                const rows = await database.select<RawMemo[]>("SELECT id, content, styles, bg_color, author_name, created_at FROM memos ORDER BY created_at DESC, id DESC");
+                const rows = await database.select<RawMemo[]>("SELECT id, content, styles, bg_color, author_name, created_at, font_id FROM memos ORDER BY created_at DESC, id DESC");
                 return rows.map(row => ({
                     id: row.id, content: row.content, styles: memoStylesSchema.parse(JSON.parse(row.styles)),
-                    bgColor: row.bg_color, authorName: row.author_name, createdAt: row.created_at,
+                    bgColor: row.bg_color, authorName: row.author_name, createdAt: row.created_at, fontId: row.font_id,
                 }));
             } catch (error) {
                 console.error("Error fetching memos:", error);

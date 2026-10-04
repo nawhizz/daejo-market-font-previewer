@@ -7,8 +7,12 @@ import Link from "next/link";
 import Image from "next/image";
 import { getMemos } from "@/lib/memos";
 import type { Memo } from "@/lib/memo-schema";
+import { useAppSettings } from "@/components/app-settings-provider";
 
 export default function SavedMemos() {
+    const { loadFont } = useAppSettings();
+    const [fonts, setFonts] = useState<Record<string, string>>({ "builtin:daejo": "DaejoMarket" });
+    const [fontErrors, setFontErrors] = useState<string[]>([]);
     const [savedMemos, setSavedMemos] = useState<Memo[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
@@ -16,15 +20,21 @@ export default function SavedMemos() {
 
     useEffect(() => {
         let active = true;
-        getMemos().then(memos => {
-            if (active) setSavedMemos(memos);
+        getMemos().then(async memos => {
+            const ids = [...new Set(memos.map(memo => memo.fontId))];
+            const resolved = await Promise.allSettled(ids.map(id => loadFont(id)));
+            if (active) {
+                const families: Record<string, string> = {}; const failures: string[] = [];
+                resolved.forEach((result, i) => { if (result.status === "fulfilled") families[ids[i]] = result.value; else failures.push(ids[i]); });
+                setFonts(families); setFontErrors(failures); setSavedMemos(memos);
+            }
         }).catch(() => {
             if (active) setError("메모를 불러오는 데 실패했습니다. 설치된 앱에서 다시 시도해주세요.");
         }).finally(() => {
             if (active) setLoading(false);
         });
         return () => { active = false; };
-    }, [attempt]);
+    }, [attempt, loadFont]);
 
     if (loading) {
         return <div className="min-h-screen flex items-center justify-center" role="status">메모를 불러오는 중입니다.</div>;
@@ -48,6 +58,7 @@ export default function SavedMemos() {
         <div className="min-h-screen bg-[#F3F3F3] relative">
             {/* Main Content */}
             <main className="max-w-[1600px] mx-auto px-6 md:px-12 py-12">
+                {fontErrors.length > 0 && <p role="alert" className="mb-4 text-destructive">일부 저장 폰트를 불러오지 못해 기본 폰트로 표시합니다. DB 백업이나 파일 상태를 확인해주세요.</p>}
                 {savedMemos.length === 0 ? (
                     <div className="text-center py-32" data-testid="container-no-memos">
                         <p className="text-muted-foreground text-lg mb-6">
@@ -94,6 +105,7 @@ export default function SavedMemos() {
                                             style={{
                                                 color: styles.color,
                                                 fontSize: "32px",
+                                                fontFamily: fonts[memo.fontId] || "DaejoMarket",
                                                 fontWeight: safeFontWeight,
                                                 fontStyle: safeFontStyle,
                                                 lineHeight: safeLineHeight,

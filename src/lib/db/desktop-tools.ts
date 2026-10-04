@@ -20,10 +20,13 @@ export function assertMemoDatabase(database: Database.Database) {
         ["id", 1, 1], ["content", 1, 0], ["styles", 1, 0],
         ["bg_color", 1, 0], ["author_name", 0, 0], ["created_at", 1, 0],
     ];
-    if (columns.length !== expected.length || columns.some((column, i) =>
+    if (![expected.length, expected.length + 1].includes(columns.length) || columns.slice(0, 6).some((column, i) =>
         column.name !== expected[i][0] || column.type.toUpperCase() !== "TEXT"
         || column.notnull !== expected[i][1] || column.pk !== expected[i][2])) {
         throw new Error("Incompatible memos schema.");
+    }
+    if (columns[6] && (columns[6].name !== "font_id" || columns[6].type.toUpperCase() !== "TEXT" || columns[6].notnull !== 1 || columns[6].pk !== 0)) {
+        throw new Error("Incompatible memos font schema.");
     }
 }
 

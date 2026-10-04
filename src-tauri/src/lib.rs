@@ -5,6 +5,7 @@ use tauri::{Emitter, Manager};
 #[cfg(desktop)]
 use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
 use tauri_plugin_sql::{Migration, MigrationKind};
+mod branding;
 
 const MEMO_MIGRATION: &str = include_str!("../migrations/0001_memos.sql");
 const SETTINGS_MIGRATION: &str = include_str!("../migrations/0002_app_settings.sql");
@@ -80,9 +81,9 @@ fn update_shortcut_registration(app: &tauri::AppHandle, focused: bool) {
             None
         } else {
             let fallback = if status.fallback_registered {
-                " F2 또는 처음 화면의 폰트 설정 버튼을 사용해주세요."
+                " F2 또는 처음 화면의 앱 설정 버튼을 사용해주세요."
             } else {
-                " 처음 화면의 폰트 설정 버튼을 사용해주세요."
+                " 처음 화면의 앱 설정 버튼을 사용해주세요."
             };
             Some(format!("{}{fallback}", errors.join(" ")))
         };
@@ -127,7 +128,7 @@ async fn validate_database(path: &std::path::Path) -> Result<(), Box<dyn std::er
             ("author_name", false, false),
             ("created_at", true, false),
         ];
-        if columns.len() != expected.len() {
+        if columns.len() != expected.len() && columns.len() != expected.len() + 1 {
             return Err("Incompatible memos schema".into());
         }
         for (row, (name, required, primary)) in columns.iter().zip(expected) {
@@ -137,6 +138,15 @@ async fn validate_database(path: &std::path::Path) -> Result<(), Box<dyn std::er
                 || (row.get::<i64, _>("pk") != 0) != primary
             {
                 return Err("Incompatible memos schema".into());
+            }
+        }
+        if let Some(column) = columns.get(6) {
+            if column.get::<String, _>("name") != "font_id"
+                || column.get::<String, _>("type") != "TEXT"
+                || column.get::<i64, _>("notnull") != 1
+                || column.get::<i64, _>("pk") != 0
+            {
+                return Err("Incompatible memos font schema".into());
             }
         }
     }
@@ -191,7 +201,10 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             database_status,
-            settings_shortcut_status
+            settings_shortcut_status,
+            branding::save_branding,
+            branding::reset_app_data,
+            branding::initialize_memo_fonts
         ])
         .plugin(
             tauri_plugin_sql::Builder::default()
@@ -208,6 +221,18 @@ pub fn run() {
                             version: 2,
                             description: "create_app_settings",
                             sql: SETTINGS_MIGRATION,
+                            kind: MigrationKind::Up,
+                        },
+                        Migration {
+                            version: 3,
+                            description: "add_branding_and_memo_fonts",
+                            sql: branding::MIGRATION,
+                            kind: MigrationKind::Up,
+                        },
+                        Migration {
+                            version: 4,
+                            description: "add_experience_button_images",
+                            sql: branding::BUTTON_MIGRATION,
                             kind: MigrationKind::Up,
                         },
                     ],

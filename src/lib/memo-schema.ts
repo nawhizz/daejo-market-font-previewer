@@ -14,6 +14,7 @@ export const insertMemoSchema = z.object({
     styles: memoStylesSchema,
     bgColor: z.string().regex(/^#[0-9A-Fa-f]{6}$/, "Invalid hex color format"),
     authorName: z.string().max(100).optional(),
+    fontId: z.string().regex(/^(builtin:daejo|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$/).default("builtin:daejo"),
 });
 
 export type InsertMemo = z.infer<typeof insertMemoSchema>;
@@ -24,6 +25,7 @@ export type Memo = {
     bgColor: string;
     authorName: string | null;
     createdAt: string;
+    fontId: string;
 };
 export type SavedMemoRow = {
     id: string;
@@ -32,6 +34,7 @@ export type SavedMemoRow = {
     bg_color: string;
     author_name: string | null;
     created_at: string;
+    font_id: string;
 };
 export type SaveMemoResult =
     | { success: true; data: SavedMemoRow[] }

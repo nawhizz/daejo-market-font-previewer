@@ -76,7 +76,7 @@ test("save and read preserve Korean, line breaks, styles and return formats", as
     assert.equal(row.bg_color, "#FFE0B2");
     assert.deepEqual(await getMemos(), [{
         id: row.id, content: "대조시장\n안녕하세요", styles,
-        bgColor: "#FFE0B2", authorName: "방문객", createdAt: row.created_at,
+        bgColor: "#FFE0B2", authorName: "방문객", createdAt: row.created_at, fontId: "builtin:daejo",
     }]);
     const raw = getDatabase().client.prepare("SELECT styles FROM memos").get() as { styles: string };
     assert.deepEqual(JSON.parse(raw.styles), styles);

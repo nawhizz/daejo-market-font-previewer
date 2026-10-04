@@ -11,4 +11,5 @@ export const memos = sqliteTable("memos", {
     bgColor: text("bg_color").notNull(),
     authorName: text("author_name"),
     createdAt: text("created_at").notNull(),
+    fontId: text("font_id").notNull().default("builtin:daejo"),
 }, (table) => [index("idx_memos_created_at").on(table.createdAt)]);

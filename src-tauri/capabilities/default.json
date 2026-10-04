@@ -3,5 +3,5 @@
   "identifier": "main-window",
   "description": "Local application UI and SQLite access only",
   "windows": ["main"],
-  "permissions": ["core:default", "core:window:allow-destroy", "sql:default", "sql:allow-execute"]
+  "permissions": ["core:default", "core:window:allow-destroy", "core:window:allow-set-title", "sql:default", "sql:allow-execute"]
 }

@@ -1,0 +1,1 @@
+ALTER TABLE `memos` ADD `font_id` text DEFAULT 'builtin:daejo' NOT NULL;

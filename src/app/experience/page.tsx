@@ -11,7 +11,7 @@ import { useAppSettings } from "@/components/app-settings-provider";
 export default function ExperiencePage() {
     const editorRef = useRef<HTMLDivElement>(null);
     const [, setContent] = useState("");
-    const { settings, status, error, retry, flush, isOpen } = useAppSettings();
+    const { settings, status, error, retry, flush, isOpen, brand, brandImages, brandError, currentFont, busy } = useAppSettings();
     const [authorName, setAuthorName] = useState("");
 
     const { toast } = useToast();
@@ -19,7 +19,7 @@ export default function ExperiencePage() {
     const router = useRouter();
 
     useEffect(() => {
-        if (isOpen) return;
+        if (isOpen || busy) return;
         let timeoutId: NodeJS.Timeout;
 
         const resetTimer = () => {
@@ -53,10 +53,10 @@ export default function ExperiencePage() {
                 window.removeEventListener(event, resetTimer);
             });
         };
-    }, [router, isOpen]);
+    }, [router, isOpen, busy]);
 
     const handleSave = () => {
-        if (!settings || status !== "saved") return;
+        if (!settings || !brand || busy || status !== "saved") return;
         const actualContent = editorRef.current?.innerText || "";
         setContent(actualContent);
 
@@ -75,6 +75,7 @@ export default function ExperiencePage() {
             styles: settings.styles,
             bgColor: settings.bgColor,
             authorName,
+            fontId: brand.fontId,
         };
 
         startTransition(async () => {
@@ -85,6 +86,7 @@ export default function ExperiencePage() {
             formData.append("styles", JSON.stringify(memoData.styles));
             formData.append("bgColor", memoData.bgColor);
             formData.append("authorName", memoData.authorName);
+            formData.append("fontId", memoData.fontId);
 
             const result = await saveMemo(formData);
             if (result.success) {
@@ -111,9 +113,9 @@ export default function ExperiencePage() {
         });
     };
 
-    if (!settings) {
+    if (!settings || !brand) {
         return <div className="min-h-screen flex flex-col items-center justify-center gap-4" role="status">
-            <p>{error || "설정을 불러오는 중입니다."}</p>
+            <p>{error || brandError || "설정을 불러오는 중입니다."}</p>
             {status === "error" && <button onClick={() => void retry()} className="underline">설정 다시 시도</button>}
         </div>;
     }
@@ -125,11 +127,11 @@ export default function ExperiencePage() {
                 {/* Top Banner */}
                 <div className="flex-shrink-0 w-full pt-4 pr-8 pb-0 pl-8">
                     <Image
-                        src="/images/daejo-font-image.svg"
-                        alt="대조시장체"
+                        src={brandImages.banner}
+                        alt={`${brand.fontName} 배너`}
                         width={1920}
                         height={100}
-                        className="w-full h-auto object-contain"
+                        className="w-full h-auto max-h-24 object-contain"
                         priority
                     />
                 </div>
@@ -147,7 +149,7 @@ export default function ExperiencePage() {
                         <div className="flex-1 relative min-h-0 w-full">
                             <div
                                 ref={editorRef}
-                                contentEditable
+                                contentEditable={!busy}
                                 suppressContentEditableWarning
                                 onInput={(e) => {
                                     const textContent = e.currentTarget.innerText || "";
@@ -158,9 +160,9 @@ export default function ExperiencePage() {
                                     const text = e.clipboardData.getData('text/plain');
                                     document.execCommand('insertText', false, text);
                                 }}
-                                data-placeholder="은평대조어울림체를 타이핑해보세요. . ."
+                                data-placeholder={brand.placeholder}
                                 className="outline-none absolute inset-0 font-display text-left whitespace-pre-wrap overflow-y-auto custom-scrollbar pr-2"
-                                style={settings.styles}
+                                style={{ ...settings.styles, fontFamily: currentFont }}
                                 data-testid="input-memo-content"
                             />
                         </div>
@@ -191,7 +193,7 @@ export default function ExperiencePage() {
                             aria-label="뒤로 가기"
                         >
                             <Image
-                                src="/images/back-button.svg"
+                                src={brandImages.backButton}
                                 alt="뒤로 가기"
                                 width={48}
                                 height={48}
@@ -202,28 +204,29 @@ export default function ExperiencePage() {
 
                     {/* Right Buttons */}
                     <div className="flex gap-3">
-                        <Link href="/saved-memos">
+                        <Link href="/saved-memos" aria-label="메모 보기">
                             <div className="transition-transform hover:scale-105 active:scale-95 cursor-pointer">
                                 <Image
-                                    src="/images/memo-button.svg"
+                                    src={brandImages.memoButton}
                                     alt="메모 보기"
-                                    width={100}
+                                    width={112}
                                     height={48}
-                                    className="h-12 w-auto object-contain"
+                                    className="h-12 w-28 object-contain"
                                 />
                             </div>
                         </Link>
                         <button
                             onClick={handleSave}
-                            disabled={isPending || status !== "saved"}
+                            aria-label="저장하기"
+                            disabled={isPending || busy || status !== "saved"}
                             className="transition-transform hover:scale-105 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
                         >
                             <Image
-                                src="/images/save-button.svg"
+                                src={brandImages.saveButton}
                                 alt="저장하기"
-                                width={100}
+                                width={112}
                                 height={48}
-                                className="h-12 w-auto object-contain"
+                                className="h-12 w-28 object-contain"
                             />
                         </button>
                     </div>
