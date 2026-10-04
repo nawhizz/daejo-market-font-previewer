@@ -3,6 +3,16 @@
 폰트와 화면 브랜드를 교체하고 메시지를 저장하는 **Windows 오프라인 앱**입니다. 기본 프리셋은 대조시장입니다.
 설치 후 앱 아이콘을 실행하면 됩니다. 사용 시 Node.js, 별도 서버, 인터넷 연결이 필요하지 않습니다.
 
+## 지원 플랫폼과 배포 방향
+
+| 플랫폼 | 설치본 | 현재 상태 |
+| --- | --- | --- |
+| Windows | NSIS `*-setup.exe` | 구현됨. 설치·제거 및 오프라인 동작 검증 대상 |
+| MacBook (macOS) | `.dmg` | 추가 지원 준비 단계. 빌드·서명·Mac 실행 검증 필요 |
+| iPad | 이번 배포에서 제외 | iPad 설치본은 만들지 않음 |
+
+다음 작업은 같은 Tauri·SQLite 소스로 Windows와 macOS 설치본을 제공하는 것입니다. 현재 `npm run app:build`와 설치본 설정은 Windows용이며, macOS 설치본과 전용 빌드 명령은 아직 제공하지 않습니다.
+
 ## 주요 기능
 
 - 랜딩 → 폰트 체험 → 저장된 메모 화면 이동
@@ -36,7 +46,7 @@
 
 삭제는 되돌릴 수 없습니다. 별도 DB 백업 파일은 유지하며 자동 백업은 만들지 않습니다. 삭제 중에는 저장·설정 변경·앱 종료를 잠시 막고, 실패하면 transaction을 rollback합니다. `npm run db:backup-desktop -- <새파일.sqlite>`는 폰트·이미지·설정을 포함한 DB 전체를 백업합니다.
 
-PC와 iPad의 DB는 기기별로 독립 관리합니다. iPad 앱 빌드·서명·실기기 검증은 후속 작업입니다.
+DB·폰트·이미지·설정은 기기별로 독립 관리하며 자동 동기화하지 않습니다. macOS 지원을 추가해도 기존 Windows DB와 메모를 보존합니다.
 
 ## Windows 설치와 실행
 
@@ -59,7 +69,21 @@ DB 위치:
 
 사용자의 DB를 설치 파일이나 Git에 포함하지 않습니다. 일반 브라우저 미리보기에서는 메모 저장·조회가 지원되지 않습니다.
 
-## 개발 환경
+## macOS 설치본 준비 계획
+
+MacBook용 `.dmg`를 추가하고 Apple Silicon과 Intel 지원을 목표로 합니다. 공통 화면·SQLite 저장 구조를 재사용하되 Tauri 플랫폼별 배포 설정을 분리합니다. Windows의 NSIS 설치·제거 및 WebView2 설정은 유지합니다.
+
+macOS 설치본은 Mac 환경에서 빌드합니다. 로컬 Mac에서는 Node.js 24, Rust stable과 Xcode Command Line Tools가 필요합니다. 현재 Windows용 `.tools/` toolchain 처리도 플랫폼에 맞게 보완해야 합니다. [Tauri 개발 환경 안내](https://v2.tauri.app/start/prerequisites/), [플랫폼별 설정 안내](https://v2.tauri.app/reference/config/#platform-specific-configuration)
+
+빌드·서명 방식은 아직 확정하지 않았으며 다음을 권장합니다.
+
+- **빌드**: GitHub Actions에서 Windows·macOS 설치본을 생성하고 다운로드합니다. 현재 저장소에는 해당 workflow가 없습니다. [Tauri GitHub Actions 안내](https://v2.tauri.app/distribute/pipelines/github/)
+- **초기 테스트 배포**: Apple 인증서 없이 Ad-Hoc 서명한 `.dmg`를 만듭니다. 최초 실행 시 macOS의 개인정보 보호 및 보안 설정에서 허용 절차가 필요할 수 있습니다.
+- **정식 배포**: Developer ID Application 인증서와 notarization을 준비합니다. 인증서·암호·Apple 인증 비밀값은 Git에 포함하지 않고 CI secret 등으로 관리합니다. [Tauri macOS 서명 안내](https://v2.tauri.app/distribute/sign/macos/)
+
+Mac에서 설치·오프라인 실행, 이미지와 폰트 파일 선택·미리보기, 메모·공통 설정의 재실행 복원, 단축키 및 정상 종료 시 저장을 별도로 확인해야 합니다. macOS용 단축키와 DB·백업 경로 안내는 구현·검증 후 추가합니다.
+
+## Windows 개발 환경
 
 - Node.js 24.x, npm
 - Rust 1.90 이상 stable MSVC toolchain
@@ -152,8 +176,7 @@ Node 테스트는 실제 사용자 DB 대신 임시 파일을 사용합니다. R
 전체 lint의 기존 legacy/UI 오류는 새 오류와 구분합니다.
 수동으로 서버 없이 실행, 네트워크 차단, 화면 이동, 저장·재실행, 스타일, 빈 입력과 저장 실패를 확인합니다.
 
-iPad는 Mac·Xcode·Apple 서명 환경 확보 후 `npm run tauri -- ios init`, `ios dev`, `ios build`로 진행합니다.
-현재 Windows 빌드 결과를 iPad 지원 완료로 간주하지 않습니다.
+위 `app:smoke`와 `installer-smoke.ps1`은 Windows 전용입니다. Windows 빌드·테스트 통과를 macOS 지원 완료로 간주하지 않습니다. macOS 빌드와 실제 Mac 실행 결과는 지원 구현 후 별도로 기록합니다.
 
 ## 라이선스
 

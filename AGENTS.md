@@ -3,6 +3,7 @@
 ## Project Structure & Module Organization
 
 Market Font Lab은 Next.js 16, React 19, TypeScript 기반의 대조시장 폰트 체험 앱입니다.
+현재 설치본은 Windows를 지원합니다. 다음 배포 목표는 Windows NSIS `.exe`와 MacBook `.dmg`이며, macOS 지원은 준비 단계입니다. iPad는 이번 작업에서 제외합니다.
 
 - `src/app/`: App Router 페이지와 전역 스타일. `/`는 랜딩, `/experience`는 폰트 체험, `/saved-memos`는 저장된 메모 목록입니다.
 - `src/lib/memos.ts`: Tauri SQLite에 저장·조회하는 클라이언트 서비스입니다. `memo-schema.ts`는 브라우저용 타입과 Zod 검증입니다.
@@ -38,9 +39,15 @@ TypeScript strict mode와 `@/*` import alias를 유지합니다. 파일명은 `s
 
 ## Testing Guidelines
 
-Node.js `node:test`와 `tsx`를 사용하며 테스트는 `tests/*.test.ts`에 둡니다. `npm test`로 실행하고 실제 DB 대신 임시 파일을 사용합니다. 별도 coverage 기준은 없습니다. 변경 후 lint, 타입 검사, static build를 실행하고 기존 오류는 새 오류와 구분합니다. 저장소의 native 변경에는 Rust test와 앱 build도 실행합니다.
+Node.js `node:test`와 `tsx`를 사용하며 테스트는 `tests/*.test.ts`에 둡니다. `npm test`로 실행하고 실제 DB 대신 임시 파일을 사용합니다. 별도 coverage 기준은 없습니다. 코드 변경 후 lint, 타입 검사, static build를 실행하고 기존 오류는 새 오류와 구분합니다. 저장소의 native 변경에는 Rust test와 앱 build도 실행합니다. 문서만 변경할 때는 소스와 명령의 일치 여부 및 `git diff --check`를 확인합니다.
 
 수동으로 랜딩 이동, 폰트·색상 조절, 작성자 입력, 메모 저장과 목록 표시를 확인합니다. 모바일 화면, 빈 입력, 저장 실패도 점검합니다. 타이머 변경 시 20초 무활동 홈 복귀와 입력 중 타이머 초기화를 확인합니다. 테스트 도입 시 `*.test.ts` 또는 `*.test.tsx` 명명과 실행 명령을 함께 문서화합니다.
+
+## Windows & macOS Distribution
+
+Windows의 MSVC toolchain, WebView2와 NSIS 설치·제거 검증은 Windows 전용입니다. macOS 지원 시 Tauri 플랫폼별 설정을 분리하고 Windows 설치·제거 동작을 보존합니다. MacBook은 Apple Silicon과 Intel 지원을 목표로 하며 `.dmg`는 Mac 환경에서 빌드합니다. GitHub Actions의 macOS runner와 테스트용 Ad-Hoc 서명은 권장안이며 아직 확정되지 않았습니다. 정식 배포에는 Apple Developer 인증서와 notarization 준비가 필요합니다.
+
+SQLite·폰트·이미지·설정은 기기별로 보관하며 자동 동기화하지 않습니다. 기존 Windows DB와 `com.marketfontlab.app` identifier를 보존합니다. macOS에서는 오프라인 실행, 파일 선택·미리보기, 폰트 적용, 저장·재실행, 단축키와 종료 시 설정 저장을 별도로 검증합니다. Windows 테스트 통과를 macOS 지원 완료로 간주하지 않습니다. 구현 전에는 macOS 명령·설치본을 사용 가능한 것으로 문서화하지 않습니다.
 
 ## Commit & Pull Request Guidelines
 
@@ -50,4 +57,4 @@ PR에는 변경 이유, 영향받는 경로, 검증 명령과 결과를 적습�
 
 ## Security & Configuration Tips
 
-개발에는 Node.js 24, Rust stable MSVC와 C++ Build Tools가 필요합니다. 설치된 앱은 서버와 인터넷 없이 실행하며 SQLite는 Tauri AppConfig에 보관합니다. `.env.local`의 `SQLITE_DB_PATH`는 기존 DB 도구 전용이며 기본값은 `./data/market-font-lab.sqlite`입니다. 앱 DB migration은 자동 실행합니다. 환경 파일·DB·백업·빌드 도구를 커밋하거나 `public/`에 두지 않습니다. Zod 검증, DOMPurify HTML 제거와 parameter binding을 유지합니다. iPad는 후속 빌드·서명·실기기 검증이 필요합니다.
+Windows 개발에는 Node.js 24, Rust stable MSVC와 C++ Build Tools가 필요합니다. 설치된 앱은 서버와 인터넷 없이 실행하며 SQLite는 Tauri AppConfig에 보관합니다. `.env.local`의 `SQLITE_DB_PATH`는 기존 DB 도구 전용이며 기본값은 `./data/market-font-lab.sqlite`입니다. 앱 DB migration은 자동 실행합니다. 환경 파일·DB·백업·빌드 도구·서명 인증서·비밀값을 커밋하거나 `public/`에 두지 않습니다. Zod 검증, DOMPurify HTML 제거와 parameter binding을 유지합니다.
