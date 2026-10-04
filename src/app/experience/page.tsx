@@ -3,10 +3,10 @@
 import { useState, useRef, useTransition, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
-import { Type, Palette, Plus, Minus, Bold, Italic, RotateCcw, BookOpen } from "lucide-react";
+import { Type, Palette, Plus, Minus, Bold, Italic } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { saveMemo } from "@/actions/save-memo";
+import { saveMemo } from "@/lib/memos";
 import Image from "next/image";
 
 const PRESET_COLORS = [
@@ -31,7 +31,7 @@ const PRESET_BG_COLORS = [
 
 export default function ExperiencePage() {
     const editorRef = useRef<HTMLDivElement>(null);
-    const [content, setContent] = useState("");
+    const [, setContent] = useState("");
     const [isControlsVisible, setIsControlsVisible] = useState(false);
     const [fontSize, setFontSize] = useState(56);
     const [fontColor, setFontColor] = useState("#212121");

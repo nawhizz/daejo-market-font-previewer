@@ -4,12 +4,25 @@ import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, beforeEach, test } from "node:test";
-import { getMemos } from "../src/actions/get-memos";
-import { saveMemo } from "../src/actions/save-memo";
+import { JSDOM } from "jsdom";
+import { createMemoService, type MemoDatabase } from "../src/lib/memo-service";
 import { closeDatabase, getDatabase, openDatabase } from "../src/lib/db";
 import { migrateDatabase } from "../src/lib/db/migrate";
 import { getDatabasePath } from "../src/lib/db/path";
 import { memos, type Memo } from "../src/lib/db/schema";
+
+const dom = new JSDOM("");
+Object.assign(globalThis, { window: dom.window, document: dom.window.document });
+const service = import("../src/lib/sanitize-memo").then(({ sanitizeMemoContent }) => createMemoService(async () => {
+    const { client } = getDatabase();
+    return {
+        async execute(query: string, values: unknown[] = []) { return client.prepare(query).run(...values); },
+        async select<T>(query: string, values: unknown[] = []) { return client.prepare(query).all(...values) as T; },
+    } satisfies MemoDatabase;
+}, sanitizeMemoContent));
+
+async function saveMemo(data: FormData) { return (await service).saveMemo(data); }
+async function getMemos() { return (await service).getMemos(); }
 
 const styles: Memo["styles"] = {
     color: "#123456", fontSize: "56px", fontWeight: "bold", fontStyle: "italic",
@@ -76,6 +89,11 @@ test("missing author is stored as NULL and HTML is removed", async () => {
     const [memo] = await getMemos();
     assert.equal(memo.content, "안녕\n시장");
     assert.equal(memo.authorName, null);
+});
+
+test("sanitized content preserves literal ampersands, angle brackets and newlines", async () => {
+    assert.equal((await saveMemo(form('가격 < 100 & 시장\n<b>굵게</b> &lt;literal&gt;'))).success, true);
+    assert.equal((await getMemos())[0].content, '가격 < 100 & 시장\n굵게 <literal>');
 });
 
 test("memos are returned newest first without a result limit", async () => {

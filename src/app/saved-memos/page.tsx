@@ -1,21 +1,33 @@
+"use client";
+
+import { useEffect, useState } from "react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
 import Image from "next/image";
-import { getMemos } from "@/actions/get-memos";
-import type { Memo } from "@/lib/db/schema";
+import { getMemos } from "@/lib/memos";
+import type { Memo } from "@/lib/memo-schema";
 
-export const dynamic = 'force-dynamic';
+export default function SavedMemos() {
+    const [savedMemos, setSavedMemos] = useState<Memo[]>([]);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState<string | null>(null);
+    const [attempt, setAttempt] = useState(0);
 
-export default async function SavedMemos() {
-    let savedMemos: Memo[] = [];
-    let error = null;
+    useEffect(() => {
+        let active = true;
+        getMemos().then(memos => {
+            if (active) setSavedMemos(memos);
+        }).catch(() => {
+            if (active) setError("메모를 불러오는 데 실패했습니다. 설치된 앱에서 다시 시도해주세요.");
+        }).finally(() => {
+            if (active) setLoading(false);
+        });
+        return () => { active = false; };
+    }, [attempt]);
 
-    try {
-        savedMemos = await getMemos();
-    } catch (e) {
-        console.error("Failed to load memos:", e);
-        error = "메모를 불러오는 데 실패했습니다. 잠시 후 다시 시도해주세요.";
+    if (loading) {
+        return <div className="min-h-screen flex items-center justify-center" role="status">메모를 불러오는 중입니다.</div>;
     }
 
     if (error) {
@@ -23,6 +35,7 @@ export default async function SavedMemos() {
             <div className="min-h-screen bg-[#F3F3F3] flex items-center justify-center">
                 <div className="text-center space-y-4">
                     <p className="text-destructive text-lg font-semibold">{error}</p>
+                    <Button onClick={() => { setError(null); setLoading(true); setAttempt(value => value + 1); }}>다시 시도</Button>
                     <Link href="/">
                         <Button variant="outline">홈으로 돌아가기</Button>
                     </Link>

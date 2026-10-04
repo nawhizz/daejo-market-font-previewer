@@ -1,224 +1,82 @@
-# Technical Requirements Document (TRD): 대조시장 폰트 체험 웹페이지
+# Technical Requirements Document: Market Font Lab
 
-## 1. 기술 개요 (Technical Overview)
+## 1. 운영 목표
 
-- **프로젝트 목표:** PRD의 비즈니스 목표(폰트 홍보)를 달성하기 위해, 빠르고 안정적이며 iPad에 최적화된 인터랙티브 웹 애플리케이션을 구축한다.
-    
-- **핵심 기술 과제:**
-    - ✅ Next.js App Router 기반의 최신 웹 아키텍처 구축
-    - ✅ 웹폰트의 최적화된 로딩 (FOUC 방지) - @font-face 및 Next.js Font Optimization
-    - ✅ 사용자 스타일(CSS)을 텍스트와 함께 DB에 저장하고 처리하는 로직 구현 - SQLite TEXT JSON mode 사용
-    - ✅ 줄바꿈을 포함한 텍스트 저장 및 표시 - innerText + whitespace-pre-wrap
-    - ✅ XSS 공격 방지 - 다층 보안 시스템 구축
-        
-- **관련 문서:** [docs/PRD.md]
-- **현재 상태:** SQLite 로컬 PC·단일 서버 운영 버전 (2026-10-04). 기존 Vercel 배포의 변경은 별도 작업이다.
+Windows에 설치하여 서버 기동이나 인터넷 연결 없이 폰트를 체험하고 메모를 SQLite에 자동 저장한다.
+PC·iPad의 메모는 기기별로 독립 보관한다. iPad 빌드·서명·실기기 검증은 후속 단계다.
 
-## 2. 시스템 아키텍처 (System Architecture)
+## 2. 실행 아키텍처
 
-### 실제 구현 아키텍처
-
-```
-[User (Browser - iPad)]
-         |
-         v
-[Frontend (Next.js 16 - Local PC / Single Server)]
-    - App Router (Server Components + Client Components)
-    - Tailwind CSS + Shadcn UI
-         |
-         v (Server Actions)
-[Backend Logic (Next.js Server Actions)]
-    - src/actions/*.ts
-    - Drizzle ORM
-    - sanitize-html
-         |
-         v (SQL Queries)
-[Database (SQLite - local persistent disk)]
-    - memos 테이블
+```text
+Tauri WebView
+  └─ Next.js static export (out/, React 19, Tailwind CSS, local SVG/fonts)
+       └─ 메모 서비스 (Zod validation + DOMPurify)
+            └─ Tauri IPC → SQL plugin (SQLx) → local SQLite
 ```
 
-### 핵심 컴포넌트 설명
+- Next.js는 build 시 정적 화면을 생성한다. 사용자 실행 시 Next.js/Node.js 서버를 사용하지 않는다.
+- 이미지 최적화 API는 사용하지 않으며 public assets를 앱에 포함한다.
+- 화면 경로는 /, /experience/, /saved-memos/를 유지한다.
+- 앱 identifier는 `com.marketfontlab.app`으로 고정한다.
+- DB는 Tauri AppConfig 디렉터리의 `market-font-lab.sqlite`에 저장한다.
+- Windows 경로는 `%APPDATA%\com.marketfontlab.app\market-font-lab.sqlite`이다.
+- 일반 브라우저에서는 DB 기능을 제공하지 않는다. browser storage로 대체하지 않는다.
 
-- **Frontend (클라이언트):**
-  - Next.js 16 (React 19)
-  - App Router 구조
-  - UI 컴포넌트: Shadcn UI (Radix UI 기반)
-  - 스타일링: Tailwind CSS
-  - 폰트: DaejoMarket-Regular.ttf (public/fonts/)
-  
-- **Backend (서버 로직):**
-  - Next.js Server Actions (API Routes 대체)
-  - ORM: Drizzle (TypeScript-first)
-  - 보안: sanitize-html, Zod validation
-  
-- **Database (데이터베이스):**
-  - SQLite + better-sqlite3 (Node.js 24)
-  - 스키마 관리: Drizzle ORM
-  - 마이그레이션: Drizzle Kit
+## 3. 메모 서비스 계약
 
-### 배포 환경
-- **플랫폼:** 로컬 PC 또는 단일 Node.js 서버
-- **DB:** 서버의 로컬 영구 디스크에 저장한 SQLite 파일
-- **설정:** `SQLITE_DB_PATH`, 기본값 `./data/market-font-lab.sqlite`. 상대 경로는 저장소 루트 기준.
-- **연결:** 요청 시 연결, 프로세스 내 재사용, WAL mode, lock timeout 5초, synchronous FULL.
-- **운영:** Vercel Functions, 다중 서버와 네트워크 파일시스템 공유는 지원하지 않는다.
+### saveMemo(formData: FormData)
 
-## 3. 기술 스택 (Technology Stack)
+입력: content, styles(JSON), bgColor, authorName.
+Zod 검증 → DOMPurify로 HTML 제거 및 plain text 변환 → UUID/UTC ISO 시각 생성 → parameterized INSERT 순서로 처리한다.
+DB 쓰기가 완료된 뒤 `{ success: true, data: SavedMemoRow[] }`를 반환한다.
+성공 row의 bg_color, author_name, created_at은 기존 snake_case 이름을 유지한다.
+실패 시 `{ success: false, error: string }`을 반환하며 원본 입력을 초기화하지 않는다.
 
-### 실제 사용 기술 스택
+### getMemos(): Promise<Memo[]>
 
-| **구분**       | **기술 / 라이브러리**                          | **선택 사유**                                                |
-| :----------- | :--------------------------------------- | :------------------------------------------------------- |
-| **프레임워크**    | Next.js 16 (App Router)                  | 최신 React 기능(Server Actions) 활용, SEO 및 성능 최적화              |
-| **언어**        | TypeScript                               | 타입 안정성, 유지보수 용이                                        |
-| **UI 라이브러리** | React 19                                 | 최신 UI 라이브러리                                            |
-| **스타일링**     | Tailwind CSS + Shadcn UI                 | 유틸리티 우선, 컴포넌트 재사용성                                     |
-| **아이콘**      | Lucide React                             | 경량, 일관된 디자인                                             |
-| **백엔드 로직**   | Next.js Server Actions                   | 별도 API 서버 없이 함수처럼 백엔드 로직 호출 가능                         |
-| **ORM**      | Drizzle ORM                              | TypeScript 네이티브, 타입 안전성, 경량                            |
-| **데이터베이스**   | SQLite + better-sqlite3                 | 로컬 파일 기반 영속 저장, 별도 DB 서비스 불필요                         |
-| **보안**       | sanitize-html, Zod                       | XSS 방지, 입력값 검증                                          |
-| **배포**       | 로컬 PC / 단일 Node.js 서버                 | 영구 디스크의 SQLite 파일 사용                                    |
+SQLite TEXT JSON을 styles 객체로 변환·검증하여 camelCase 필드로 반환한다.
+created_at 내림차순, 동일 시각은 id 내림차순이며 결과 수 제한은 없다.
+화면은 로딩·빈 목록·조회 실패·재시도를 구분한다. 실패를 빈 목록으로 표시하지 않는다.
 
-## 4. 데이터 모델 및 관리 (Data Model & Management)
+## 4. SQLite schema와 migration
 
-### 테이블 스키마 (Drizzle ORM)
+`memos`: id TEXT PRIMARY KEY NOT NULL, content TEXT NOT NULL, styles TEXT NOT NULL,
+bg_color TEXT NOT NULL, author_name TEXT NULL, created_at TEXT NOT NULL.
+created_at index를 유지한다. styles는 JSON 문자열로 저장하며 font size 16–72px, hex color,
+normal/bold, normal/italic, lineHeight 0.8–2.0, em letterSpacing만 허용한다.
 
-**memos 테이블:**
-```typescript
-// src/lib/db/schema.ts (예시)
-export const memos = sqliteTable("memos", {
-  id: text("id").primaryKey().notNull(), // 서버에서 crypto.randomUUID() 생성
-  content: text("content").notNull(),
-  styles: text("styles", { mode: "json" }).notNull(),
-  bgColor: text("bg_color").notNull(),
-  authorName: text("author_name"), // 미입력은 NULL
-  createdAt: text("created_at").notNull(), // UTC ISO 8601 문자열
-}, (table) => [index("idx_memos_created_at").on(table.createdAt)]);
-```
+Tauri SQL plugin은 최초 DB load 시 transaction 안에서 versioned migration을 적용한다.
+초기 CREATE TABLE/INDEX는 IF NOT EXISTS를 사용해 이전 DB를 보존한다.
+앱 시작 시 read-only schema/integrity 검사 결과를 보관하고, 실패한 DB는 연결·migration을 차단한다.
+DB 오류는 화면에서 저장·조회 실패로 알린다. SQLx 기본 synchronous FULL과 5초 busy timeout을 사용한다.
 
-### Zod 스키마 검증
+## 5. 이전·백업과 개발 도구
 
-기존 입력 검증 규칙은 유지한다. Drizzle이 styles의 JSON 직렬화·역직렬화를 처리한다. 최초 초기화 시 빈 DB로 시작한다.
+- Node.js 24의 better-sqlite3/Drizzle은 기존 DB migration·이전·백업·테스트 도구에만 사용한다.
+- `db:import-desktop`는 SQLITE_DB_PATH 원본을 AppConfig로 이전하며 원본을 read-only로 연다.
+- SQLite backup API로 committed WAL을 포함한 일관된 snapshot을 생성한다.
+- 출력 경로는 exclusive creation으로 예약하며 기존 DB는 덮어쓰지 않는다.
+- 손상·비호환 source는 거부한다. 이전 후 integrity/schema를 확인한다.
+- `db:backup-desktop`은 현재 앱 DB, `db:backup`은 이전 버전의 DB를 백업한다.
+- DB/WAL/SHM/백업 및 .env.local은 Git과 앱 assets에서 제외한다.
 
-**다층 검증 시스템:**
-- **Client:** React State 및 Event Handler에서 1차 검증
-- **Server Action:** Zod Schema를 통한 2차 엄격 검증 (Server Actions 내부)
+## 6. Windows 배포와 후속 iPad
 
-## 5. API 명세 (Server Actions)
+Tauri 2의 NSIS installer에 정적 화면과 폰트·이미지를 포함한다.
+WebView2 offlineInstaller를 함께 배포해 인터넷 없는 설치를 지원한다.
+빌드 도구·의존성의 최초 다운로드에는 네트워크가 필요하지만 사용자 앱 실행에는 필요하지 않다.
+앱 DB는 설치 폴더와 분리해 업데이트 후 보존한다.
 
-Next.js Server Actions를 사용하므로 전통적인 REST API 엔드포인트 대신 함수 시그니처로 정의됩니다.
+Rust library에 mobile entry point를 제공하고 플랫폼 공용 SQL plugin을 사용한다.
+iPad는 Mac·Xcode·서명 환경 확보 후 별도 build와 실기기 검증을 진행한다.
+기기 간 자동 동기화, 웹 배포와 이미지 다운로드는 이번 작업 범위 밖이다.
 
-### 1. saveMemo (메모 저장)
+## 7. 검증 기준
 
-- **Input:** `FormData` (content, styles(JSON), bgColor, authorName)
-- **Process:**
-  1. Zod Validation
-  2. sanitize-html (XSS 방지)
-  3. DB Insert via Drizzle
-- **Output:** `{ success: true, data: SavedMemoRow[] }` 또는 `{ success: false, error: string }`. 성공 배열은 기존 snake_case 컬럼명을 유지한다. DB 내부 오류는 서버 로그에만 남긴다.
+임시 SQLite로 입력 검증, HTML 제거, 한국어·줄바꿈·스타일, NULL 작성자, 최신순 조회, persistence,
+반복 migration, 오류, WAL 이전, source 보존, 덮어쓰기 거부와 backup/restore를 확인한다.
+Rust SQLx로 초기·반복 migration과 비호환 schema 차단을 검사한다.
+TypeScript, 변경 코드 lint, static export, Rust test, Windows release build와 installer 생성이 통과해야 한다.
 
-### 2. getMemos (메모 목록 조회)
-
-- **Input:** 없음 (Pagination 추후 추가 가능)
-- **Output:** `Memo[]` (camelCase 필드, styles 객체, createdAt 문자열). 작성 시각 내림차순으로 전체 목록을 반환한다.
-
-## 6. 주요 비기능 요구사항 (Key Non-Functional Requirements)
-
-### 보안 (구현 완료)
-
-**다층 XSS 방지 시스템:**
-1. **Zod Validation:** 입력 데이터의 타입과 포맷을 엄격하게 검증
-2. **Sanitize-html:** 저장 전 HTML 태그 제거
-3. **React Escaping:** 렌더링 시 자동 이스케이프
-
-### 성능 (달성됨)
-
-**웹폰트 최적화:**
-- `next/font` 또는 CSS `@font-face` 사용
-- `font-display: swap`으로 FOUC 최소화
-
-**이미지 최적화:**
-- SVG 포맷 사용으로 해상도 독립적 선명함 제공
-- `next/image` 컴포넌트 활용
-
-### 안정성
-- **에러 핸들링:** Server Actions 내 `try-catch` 블록 및 클라이언트 `toast` 알림
-- **타입 안정성:** End-to-End TypeScript 적용 (DB ~ Client)
-
-## 7. 프론트엔드 아키텍처
-
-### 디렉토리 구조
-
-```
-src/
-├── app/
-│   ├── page.tsx             # 홈 (랜딩)
-│   ├── experience/          # 체험 페이지 (에디터)
-│   │   └── page.tsx
-│   ├── saved-memos/         # 저장된 메모 목록
-│   │   └── page.tsx
-│   ├── layout.tsx           # Root Layout
-│   └── globals.css          # 전역 스타일
-├── components/
-│   └── ui/                  # Shadcn UI 컴포넌트
-├── lib/
-│   └── db/                  # SQLite 연결, schema, 경로 및 migration
-├── actions/                 # Server Actions
-│   ├── save-memo.ts
-│   └── get-memos.ts
-└── hooks/
-    └── use-toast.ts         # Toast 훅
-```
-
-### 주요 컴포넌트
-
-**ExperiencePage (src/app/experience/page.tsx):**
-- 상태 관리: `useState` (content, styles, visibility)
-- 20초 유휴 타이머 (키오스크 모드)
-- 히든 컨트롤 패널 (Ctrl+Shift+P)
-
-**SavedMemosPage (src/app/saved-memos/page.tsx):**
-- Server Component로 구현하여 초기 로딩 속도 확보 (또는 Client Component + useEffect)
-- Grid Layout
-
-## 8. 개발 및 배포 워크플로우
-
-### 개발
-```bash
-npm run dev
-# 접속: http://localhost:3000
-```
-
-### DB 마이그레이션
-```bash
-npm run db:generate # schema 변경 시 SQL과 metadata 생성
-npm run db:migrate  # DB 준비 및 미적용 migration 실행
-```
-
-### 배포
-- 저장소 루트에서 `npm ci`, `npm run db:migrate`, `npm run build`, `npm start` 순서로 실행한다.
-- 앱은 DB 파일이나 테이블을 자동 생성하지 않는다. 파일 누락·미초기화 시 `db:migrate`를 안내하는 서버 오류를 기록한다.
-- build는 DB 연결과 migration을 실행하지 않는다. CLI는 `.env.local`을 읽고 앱과 같은 DB 경로를 사용한다.
-- SQLite와 백업은 Git 및 `public/`에서 제외하고, migration 파일은 Git으로 관리한다.
-- 백업: `npm run db:backup -- <새 파일.sqlite>`. 기존 출력 파일은 덮어쓰지 않는다. 복원은 모든 프로세스를 종료하고 새 경로에 파일을 배치한 뒤 `SQLITE_DB_PATH`를 변경한다. 자세한 절차는 README를 따른다.
-
-## 9. 테스트 전략
-
-### 테스트 커버리지
-
-- 자동 테스트: Node.js `node:test` + `tsx`, `tests/*.test.ts`, 실행 명령 `npm test`.
-- 임시 파일에서 초기화, 저장·조회, 입력 검증·HTML 제거, 최신순 전체 조회, migration 반복, 재연결, 파일 누락·쓰기 실패와 백업 복원을 확인한다.
-- 타입 검사: `npx tsc --noEmit`; production 확인: `npm run build` 후 `npm start`.
-- 전체 lint의 기존 오류는 새 오류와 구분하며, 변경 파일은 ESLint 검사에 통과해야 한다.
-- ✅ 텍스트 입력 및 편집
-- ✅ 스타일 적용 (색상, 크기, 굵기 등)
-- ✅ 메모 저장 및 로드
-- ✅ 페이지 이동 및 라우팅
-
----
-
-**문서 관리:**
-- 초안: Gemini (2025-11-12)
-- 현행화: Replit Agent (2025-11-17)
-- SQLite 운영 및 검증 절차 현행화: Codex (2026-10-04)
+사용자 검증: 서버 종료 및 네트워크 차단 상태에서 모든 화면, 저장 성공 후 초기화,
+앱 재실행 후 이전 메모, 20초 타이머와 입력 중 타이머 초기화, 모바일 크기의 레이아웃을 확인한다.

@@ -1,195 +1,127 @@
-# 대조시장체 폰트 체험 (Market Font Lab)
+# 대조시장 폰트 체험 (Market Font Lab)
 
-대조시장 폰트를 체험하고 나만의 메시지를 작성할 수 있는 웹 애플리케이션입니다.
+대조시장 폰트를 체험하고 메시지를 저장하는 **Windows 오프라인 앱**입니다.
+설치 후 앱 아이콘을 실행하면 됩니다. 사용 시 Node.js, 별도 서버, 인터넷 연결이 필요하지 않습니다.
 
-![Next.js](https://img.shields.io/badge/Next.js-16.0-black)
-![TypeScript](https://img.shields.io/badge/TypeScript-5-blue)
-![SQLite](https://img.shields.io/badge/SQLite-local-blue)
+## 주요 기능
 
-**Repository**: [https://github.com/nawhizz/daejo-market-font-previewer](https://github.com/nawhizz/daejo-market-font-previewer)
+- 랜딩 → 폰트 체험 → 저장된 메모 화면 이동
+- 글자 크기·색상·배경·굵기·기울임 조절, 작성자 입력과 여러 줄 메모
+- SQLite 자동 저장, 앱 종료·재실행 후 메모 보존, 최신순 목록
+- 저장 성공 후 입력과 스타일 초기화
+- 체험 화면에서 20초 무활동 시 홈 복귀; 입력·터치 시 타이머 초기화
+- 숨겨진 편집 도구: `Ctrl+Shift+P`
 
-현재 버전은 로컬 PC 또는 단일 서버의 SQLite 파일을 사용합니다.
+PC와 iPad의 DB는 기기별로 독립 관리합니다. iPad 앱 빌드·서명·실기기 검증은 후속 작업입니다.
 
-## ✨ 주요 기능
+## Windows 설치와 실행
 
-- 🏠 **반응형 랜딩 페이지**: 대조시장체 브랜딩 이미지가 화면 크기에 맞춰 자동 조정
-- 🎯 **정밀한 버튼 클릭**: 홈 화면의 특정 버튼 영역("은평대조어울림체 체험하기") 클릭 시에만 체험 페이지로 이동
-- 📱 **반응형 UI**: 화면 크기 변경 시 배경 이미지와 버튼이 동일한 비율로 확대/축소
-- ⏱️ **스마트 자동 홈 복귀**: 
-  - 20초간 사용자 활동이 없으면 자동으로 랜딩 페이지로 돌아감 (키오스크 모드)
-  - **입력 감지 개선**: 텍스트 입력 중(`input`, `keydown` 이벤트 감지)에는 타이머가 지속적으로 초기화되어 작업이 중단되지 않음
-- 🎨 **실시간 폰트 미리보기**: 대조시장체를 사용하여 실시간으로 텍스트 스타일 조정
-- 🖌️ **다양한 커스터마이징**: 
-  - 글자 색상 (7가지 프리셋)
-  - 배경 색상 (7가지 프리셋)
-  - 글자 크기 (16px ~ 72px)
-  - 굵기 (보통/굵게)
-  - 스타일 (보통/이탤릭)
-- 💾 **스마트 메모 저장**: 
-  - 작성한 메시지를 서버의 SQLite 파일에 저장
-  - **작성자 이름(From.)** 입력 기능 (가독성 좋은 **Pretendard** 폰트 적용)
-  - 저장 성공 시 자동으로 입력창과 스타일 초기화
-- 📋 **메모 목록**: 
-  - 저장된 모든 메모를 카드 형태로 확인
-  - 카드 하단에 작성자 이름 표시 (**Pretendard** 폰트)
-  - **향상된 시각 효과**: 
-    - 깊이감 있는 부드러운 그림자 효과 (`blur-3xl`)
-    - 현실적인 접힌 종이 모서리 효과 (그라데이션 + 드롭 섀도우)
-    - 세련된 배경색 (#FDFDFD)
+개발자가 만든 `src-tauri/target/release/bundle/nsis/*-setup.exe`를 실행해 설치합니다.
+설치 파일에는 화면, SVG, 폰트와 WebView2 오프라인 설치 프로그램이 포함됩니다.
+설치 후 **Market Font Lab** 바로가기를 실행합니다. 앱 DB는 설치 폴더와 분리되어 업데이트 후에도 유지됩니다.
 
-## 🛠️ 기술 스택
+DB 위치:
 
-### Frontend
-- **Framework**: Next.js 16 (App Router)
-- **Language**: TypeScript
-- **Styling**: Tailwind CSS v3
-- **UI Components**: Radix UI + Shadcn/ui
-- **Icons**: Lucide React
-- **Fonts**: DaejoMarket (대조시장체), Pretendard (작성자 표시용)
-
-### Backend
-- **Database**: SQLite (`better-sqlite3`)
-- **ORM**: Drizzle ORM
-- **Validation**: Zod
-- **Security**: sanitize-html (XSS 방지)
-
-### DevOps
-- **Package Manager**: npm
-- **Build Tool**: Next.js Turbopack
-
-## 📦 설치 및 실행
-
-### 사전 요구사항
-
-- Node.js 24.x와 npm
-- DB 파일을 보관할 로컬 영구 디스크와 쓰기 권한
-- Windows에서는 native driver 설치 실패 시 Python과 Visual Studio C++ Build Tools가 필요할 수 있습니다.
-
-### 1. 프로젝트 클론
-
-```bash
-git clone https://github.com/nawhizz/daejo-market-font-previewer.git
-cd daejo-market-font-previewer
+```text
+%APPDATA%\com.marketfontlab.app\market-font-lab.sqlite
 ```
 
-### 2. 의존성 설치
+사용자의 DB를 설치 파일이나 Git에 포함하지 않습니다. 일반 브라우저 미리보기에서는 메모 저장·조회가 지원되지 않습니다.
 
-```bash
+## 개발 환경
+
+- Node.js 24.x, npm
+- Rust stable MSVC toolchain
+- Visual Studio C++ Build Tools의 Desktop development with C++와 Windows SDK
+- WebView2 Runtime (현재 Windows에는 대체로 설치되어 있습니다)
+
+[공식 Tauri 개발 환경 안내](https://v2.tauri.app/start/prerequisites/)
+
+```powershell
 npm ci
+npm run app:dev
 ```
 
-### 3. 환경 변수 설정
+`app:dev`는 개발 전용 Next.js 서버와 Tauri 창을 함께 실행합니다.
+`npm run dev`는 화면의 브라우저 미리보기만 실행합니다.
 
-`.env.example`을 참고해 `.env.local`을 생성합니다. 환경 파일이 없어도 아래 기본 경로를 사용합니다.
+빌드:
 
-```env
-SQLITE_DB_PATH=./data/market-font-lab.sqlite
+```powershell
+npm run build       # out/에 정적 화면 생성
+npm run app:build   # Windows release 실행 파일과 NSIS 설치 파일 생성
 ```
 
-상대 경로는 저장소 루트 기준입니다. 운영 시에는 배포·재설치로 삭제되지 않는 디렉터리의 절대 경로를 권장합니다. 모든 명령은 저장소 루트에서 실행합니다.
+최초 빌드는 Rust crates, NSIS, WebView2 설치 프로그램 등을 내려받으므로 인터넷이 필요합니다.
+완성된 앱은 오프라인에서 사용합니다. `scripts/run-native.mjs`는 시스템 toolchain과 선택적인 저장소 내부 `.tools/` toolchain을 지원합니다.
 
-### 4. 데이터베이스 초기화
+## 기존 SQLite DB 이전
 
-다음 명령이 DB 디렉터리와 파일을 생성하고 미적용 migration을 실행합니다. 최초 DB는 비어 있습니다. 반복 실행해도 기존 메모는 유지됩니다.
+**새 앱을 처음 실행하기 전에** 기존 앱과 DB를 사용하는 프로세스를 종료하고 실행합니다.
 
-```bash
-npm run db:migrate
+```powershell
+npm run db:import-desktop
 ```
 
-### 5. 개발 서버 실행
+원본 경로는 `.env.local`의 `SQLITE_DB_PATH`를 사용하며 기본값은 `./data/market-font-lab.sqlite`입니다.
+상대 경로는 저장소 루트 기준입니다. 이전 명령은 원본을 read-only로 열고 SQLite backup API로 WAL 데이터를 포함한 snapshot을 생성합니다.
+원본을 보존하며 대상 DB가 이미 있으면 덮어쓰지 않습니다. schema가 다르거나 파일이 손상되면 이전을 중단합니다.
 
-```bash
-npm run dev
+테스트용 디렉터리는 `--app-config-dir <directory>`로 지정할 수 있습니다.
+새 앱은 최초 저장·조회 시 DB와 schema를 자동 준비합니다. 기존 메모는 유지됩니다.
+이전 도구의 환경 변수는 설치형 앱의 DB 경로를 변경하지 않습니다.
+
+## 백업과 복원
+
+앱 DB 백업:
+
+```powershell
+npm run db:backup-desktop -- ./data/backups/desktop-20261004.sqlite
 ```
 
-브라우저에서 [http://localhost:3000](http://localhost:3000)을 열어 확인하세요.
+이전 버전의 원본 DB 백업:
 
-## 📁 프로젝트 구조
-
-```
-MarketFontLab/
-├── src/
-│   ├── actions/          # Server Actions
-│   │   ├── get-memos.ts  # 메모 목록 조회
-│   │   └── save-memo.ts  # 메모 저장
-│   ├── app/              # Next.js App Router
-│   │   ├── page.tsx      # 홈 (폰트 체험)
-│   │   ├── saved-memos/  # 저장된 메모 목록
-│   │   ├── layout.tsx    # 루트 레이아웃
-│   │   └── globals.css   # 전역 스타일
-│   ├── components/       # UI 컴포넌트
-│   │   └── ui/           # Shadcn/ui 컴포넌트
-│   ├── hooks/            # React Hooks
-│   │   └── use-toast.ts  # Toast 알림
-│   └── lib/              # 유틸리티
-│       ├── db/           # SQLite 연결, schema, migration
-│       └── utils.ts      # 헬퍼 함수
-├── public/               # 정적 파일
-│   ├── images/           # 이미지 리소스 (SVG)
-│   │   ├── home-banner.svg       # 홈 화면 배경 이미지
-│   │   ├── home-cta.svg          # 홈 화면 버튼 이미지
-│   │   ├── daejo-font-image.svg  # 체험 화면 상단 이미지
-│   │   ├── save-button.svg       # 저장 버튼
-│   │   ├── memo-button.svg       # 메모 보기 버튼
-│   │   ├── back-button.svg       # 뒤로 가기 버튼
-│   │   └── first-button.svg      # 처음으로 버튼
-│   └── fonts/            # 폰트 파일
-│       ├── DaejoMarket-Regular.ttf   # 대조시장 폰트
-│       └── Pretendard-Regular.woff   # Pretendard 폰트
-└── _legacy/              # 마이그레이션 이전 코드
+```powershell
+npm run db:backup -- ./data/backups/original-20261004.sqlite
 ```
 
-## 🚀 배포
+출력 파일은 새 파일이어야 합니다. 실행 중인 DB 파일만 직접 복사하면 WAL 데이터가 빠질 수 있으므로 backup API를 사용합니다.
+복원할 때는 앱을 완전히 종료하고 현재 DB를 먼저 백업합니다. 기존 DB와 남아 있는 `-wal`, `-shm` 파일은 별도 보존 디렉터리로 옮긴 뒤,
+snapshot을 앱 DB 위치에 복사합니다. 앱을 다시 실행해 메모를 확인하고, 검증이 끝날 때까지 원본과 백업을 보존합니다.
+이 절차는 개발자용 CLI이며 기기 간 동기화 기능은 제공하지 않습니다.
 
-### 로컬 PC 또는 단일 서버
+## 구조와 기술
 
-Node.js 24 환경에서 실행하며, SQLite 파일은 서버의 로컬 영구 디스크에 보관합니다. 동일 서버 접속자는 같은 메모를 조회합니다. Vercel Functions나 여러 서버에서 로컬 파일을 공유하는 운영 방식은 지원하지 않습니다.
+- `src/app/`: Next.js App Router 화면; static export, React 19, Tailwind CSS, Radix UI
+- `src/lib/memos.ts`: 클라이언트 메모 서비스; Tauri SQL plugin, Zod, DOMPurify
+- `src/lib/db/`, `scripts/`, `drizzle/`: Node.js 전용 이전·백업·기존 DB migration 도구
+- `src-tauri/`: Rust 앱, capabilities, 앱 DB migration, 아이콘과 배포 설정
+- `public/images/`, `public/fonts/`: 앱에 포함되는 이미지와 폰트
+- `tests/`: 임시 SQLite에서 메모 서비스와 CLI 검증
+- `docs/PRD.md`, `docs/TRD.md`: 요구사항과 아키텍처
 
-```bash
-npm run db:migrate
-npm run build
-npm start
-```
+앱은 HTTP API나 Server Actions를 사용하지 않습니다. SQL에 값을 binding하며, styles JSON과 색상·크기를 Zod로 검증합니다.
+DOMPurify로 HTML을 제거한 뒤 plain text를 저장하고 React escaping으로 표시합니다. Drizzle과 better-sqlite3는 개발 도구에서만 사용합니다.
 
-앱은 DB 파일을 자동 생성하지 않습니다. 파일 누락 또는 미초기화 오류가 나면 `SQLITE_DB_PATH`와 `npm run db:migrate` 실행 여부를 확인합니다. build는 DB 없이도 가능하며 DB를 생성하거나 migration을 실행하지 않습니다. migration은 `tsx`를 사용하므로 설치 시 devDependencies도 포함합니다.
+## 검증
 
-### Schema 변경 및 검증
-
-```bash
-npm run db:generate
-npm run db:migrate
+```powershell
 npm test
+npm run app:test
+npm run app:smoke
 npx tsc --noEmit
 npm run lint
+npm run app:build
 ```
 
-`drizzle/`의 SQL과 metadata는 Git에 포함합니다. 테스트는 임시 SQLite 파일을 사용하며 실제 메모를 변경하지 않습니다. 전체 lint에는 기존 `_legacy/`, UI 등의 오류가 있으므로 새 오류와 구분합니다.
+Node 테스트는 실제 사용자 DB 대신 임시 파일을 사용합니다. Rust 테스트는 SQLx에서 schema 검증과 migration을 확인합니다.
+`app:smoke`는 static build 후 Windows WebView2에서 별도 테스트 앱 identifier와 DB로 오프라인 동작을 검사합니다. `.tools/native-smoke.png`에 화면을 남기며 테스트 프로세스와 DB는 종료·정리합니다.
+전체 lint의 기존 legacy/UI 오류는 새 오류와 구분합니다.
+수동으로 서버 없이 실행, 네트워크 차단, 화면 이동, 저장·재실행, 스타일, 빈 입력과 저장 실패를 확인합니다.
 
-### 백업과 복원
+iPad는 Mac·Xcode·Apple 서명 환경 확보 후 `npm run tauri -- ios init`, `ios dev`, `ios build`로 진행합니다.
+현재 Windows 빌드 결과를 iPad 지원 완료로 간주하지 않습니다.
 
-```bash
-npm run db:backup -- ./data/backups/market-font-lab-20261004.sqlite
-```
-
-백업 명령은 SQLite backup API로 WAL의 변경 내용까지 포함한 일관된 파일을 만듭니다. 기존 출력 파일은 덮어쓰지 않습니다. 실행 중인 DB 파일만 직접 복사하지 마세요.
-
-복원할 때는 앱과 DB를 사용하는 모든 프로세스를 종료하고 현재 DB를 백업합니다. 복원 파일을 **새 경로**에 복사한 뒤 `.env.local`의 `SQLITE_DB_PATH`를 그 경로로 변경합니다. `npm run db:migrate` 후 서버를 시작해 메모를 확인합니다. 원래 파일은 복원 검증이 끝날 때까지 보존합니다. 운영 백업은 별도 디스크에도 보관합니다.
-
-## 🔒 보안
-
-- **XSS 방지**: `sanitize-html`을 사용하여 사용자 입력 검증
-- **입력 검증**: Zod 스키마를 통한 서버 측 유효성 검사
-- **DB 접근**: Server Actions를 통해서만 접근하며 SQLite 파일과 백업은 공개 디렉터리(`public/`)에 두지 않습니다. 서버 계정의 파일 권한으로 보호합니다.
-- **환경 설정**: DB 경로는 서버 전용 `SQLITE_DB_PATH`를 사용합니다. 환경 파일과 DB·WAL·SHM 파일은 Git에서 제외합니다.
-
-## 📝 라이선스
+## 라이선스
 
 MIT License
-
-## 🤝 기여
-
-이슈 및 풀 리퀘스트를 환영합니다!
-
----
-
-**Made with ❤️ using 대조시장체**
