@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import { FontSettingsButton } from "@/components/font-settings-button";
 
 export default function Home() {
   return (
@@ -25,6 +26,7 @@ export default function Home() {
           priority
         />
       </Link>
+      <FontSettingsButton />
     </main>
   );
 }

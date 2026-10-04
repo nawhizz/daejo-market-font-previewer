@@ -61,11 +61,6 @@ export default function SavedMemos() {
                     >
                         {savedMemos.map((memo) => {
                             const styles = memo.styles;
-                            // Use saved font size but ensure it's readable in the grid
-                            const safeFontSize = parseInt(styles.fontSize) || 24;
-                            // Clamp font size for the card view to prevent overflow issues
-                            const clampedFontSize = Math.min(Math.max(safeFontSize, 16), 32);
-
                             const safeFontWeight = styles.fontWeight === "bold" ? "bold" : "normal";
                             const safeFontStyle = styles.fontStyle === "italic" ? "italic" : "normal";
                             const safeLineHeight = typeof styles.lineHeight === "number"
@@ -89,7 +84,7 @@ export default function SavedMemos() {
                                     <Card
                                         className="p-8 border-none rounded-none flex flex-col relative overflow-hidden"
                                         style={{
-                                            backgroundColor: "#FFFFFF",
+                                            backgroundColor: memo.bgColor,
                                             clipPath: clipPathValue
                                         }}
                                         data-testid={`card-memo-${memo.id}`}
@@ -97,8 +92,8 @@ export default function SavedMemos() {
                                         <div
                                             className="font-display break-words flex-1 whitespace-pre-wrap mb-16"
                                             style={{
-                                                color: "#212121",
-                                                fontSize: `${clampedFontSize}px`,
+                                                color: styles.color,
+                                                fontSize: "32px",
                                                 fontWeight: safeFontWeight,
                                                 fontStyle: safeFontStyle,
                                                 lineHeight: safeLineHeight,
@@ -124,7 +119,7 @@ export default function SavedMemos() {
                                         style={{
                                             width: `${CORNER_SIZE}px`,
                                             height: `${CORNER_SIZE}px`,
-                                            background: 'linear-gradient(to bottom right, #ffffff 0%, #ffffff 48%, transparent 50%)',
+                                            background: `linear-gradient(to bottom right, ${memo.bgColor} 0%, ${memo.bgColor} 48%, transparent 50%)`,
                                             filter: 'drop-shadow(-2px -2px 2px rgba(126, 126, 126, 0.2))'
                                         }}
                                     />

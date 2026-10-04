@@ -17,6 +17,9 @@ Tauri WebView
 - Next.js는 build 시 정적 화면을 생성한다. 사용자 실행 시 Next.js/Node.js 서버를 사용하지 않는다.
 - 이미지 최적화 API는 사용하지 않으며 public assets를 앱에 포함한다.
 - 화면 경로는 /, /experience/, /saved-memos/를 유지한다.
+- root의 AppSettingsProvider가 공통 상태와 modal을 유지한다. 처음 화면의 폰트 설정 버튼 또는 Ctrl+Alt+M/F2로 같은 창을 열고 닫는다.
+- Windows 단축키는 Rust global-shortcut plugin으로 처리한다. focus 시 등록, blur 시 해제하며 Pressed만 처리한다. 등록 오류는 command/event로 화면에 전달한다. 설치된 앱에서는 DOM 단축키 처리를 중복 실행하지 않는다.
+- 설정 창을 연 동안 체험 화면의 무활동 타이머를 멈추고 닫은 뒤 20초부터 다시 시작한다.
 - 앱 identifier는 `com.marketfontlab.app`으로 고정한다.
 - DB는 Tauri AppConfig 디렉터리의 `market-font-lab.sqlite`에 저장한다.
 - Windows 경로는 `%APPDATA%\com.marketfontlab.app\market-font-lab.sqlite`이다.
@@ -38,12 +41,29 @@ SQLite TEXT JSON을 styles 객체로 변환·검증하여 camelCase 필드로 �
 created_at 내림차순, 동일 시각은 id 내림차순이며 결과 수 제한은 없다.
 화면은 로딩·빈 목록·조회 실패·재시도를 구분한다. 실패를 빈 목록으로 표시하지 않는다.
 
+### 공통 설정 서비스
+
+AppSettings는 styles와 bgColor를 포함하며 메모와 같은 Zod 제약으로 검증한다.
+getSettings()는 저장된 값을 조회하고 saveSettings(settings)는 parameterized UPSERT를 수행한다.
+root store는 변경값을 즉시 화면에 반영하고 DB 쓰기를 직렬화한다. 오래된 쓰기의 실패는 최신 성공 상태를 덮어쓰지 않는다.
+flush()는 마지막 대기 쓰기까지 확인한다. 저장 실패 시 오류·재시도를 제공하고 메모 저장을 막는다.
+정상 창 닫기 요청은 pending write를 기다리며 실패하면 종료를 취소하고 설정 창을 연다.
+로딩 실패·손상된 설정은 기본값으로 덮어쓰지 않는다.
+
+메모 저장은 당시 설정을 snapshot으로 보관한다. 작성 화면은 저장 후 내용·작성자만 초기화한다.
+메모보기는 32px 고정 크기이며 저장된 색상·배경색·나머지 스타일을 사용한다.
+
 ## 4. SQLite schema와 migration
 
 `memos`: id TEXT PRIMARY KEY NOT NULL, content TEXT NOT NULL, styles TEXT NOT NULL,
 bg_color TEXT NOT NULL, author_name TEXT NULL, created_at TEXT NOT NULL.
 created_at index를 유지한다. styles는 JSON 문자열로 저장하며 font size 16–72px, hex color,
 normal/bold, normal/italic, lineHeight 0.8–2.0, em letterSpacing만 허용한다.
+
+`app_settings`: id INTEGER PRIMARY KEY CHECK(id=1), styles TEXT NOT NULL, bg_color TEXT NOT NULL.
+version 2 migration은 테이블을 생성하고 INSERT OR IGNORE로 기본 설정 한 건을 초기화한다.
+기본값은 56px, #212121, #FFFFFF, normal weight/style, lineHeight 1.5, letterSpacing 0em이다.
+첫 실행의 root 설정 조회가 DB를 load하므로 새 앱은 메모 작성 전에 기본 설정을 저장한다.
 
 Tauri SQL plugin은 최초 DB load 시 transaction 안에서 versioned migration을 적용한다.
 초기 CREATE TABLE/INDEX는 IF NOT EXISTS를 사용해 이전 DB를 보존한다.
@@ -57,7 +77,7 @@ DB 오류는 화면에서 저장·조회 실패로 알린다. SQLx 기본 synchr
 - SQLite backup API로 committed WAL을 포함한 일관된 snapshot을 생성한다.
 - 출력 경로는 exclusive creation으로 예약하며 기존 DB는 덮어쓰지 않는다.
 - 손상·비호환 source는 거부한다. 이전 후 integrity/schema를 확인한다.
-- `db:backup-desktop`은 현재 앱 DB, `db:backup`은 이전 버전의 DB를 백업한다.
+- `db:backup-desktop`은 공통 설정을 포함한 현재 앱 DB 전체, `db:backup`은 이전 버전의 DB를 백업한다.
 - DB/WAL/SHM/백업 및 .env.local은 Git과 앱 assets에서 제외한다.
 
 ## 6. Windows 배포와 후속 iPad
@@ -75,7 +95,10 @@ iPad는 Mac·Xcode·서명 환경 확보 후 별도 build와 실기기 검증을
 
 임시 SQLite로 입력 검증, HTML 제거, 한국어·줄바꿈·스타일, NULL 작성자, 최신순 조회, persistence,
 반복 migration, 오류, WAL 이전, source 보존, 덮어쓰기 거부와 backup/restore를 확인한다.
-Rust SQLx로 초기·반복 migration과 비호환 schema 차단을 검사한다.
+Rust SQLx로 초기·반복 migration, 기존 메모·설정 보존과 비호환 schema 차단을 검사한다.
+Node tests로 기본값 일치, 설정 검증, 쓰기 순서·실패·재시도·flush·backup을 확인한다.
+Native smoke는 홈 modal, Tauri event bridge, 자동 저장·재실행·정상 종료 flush, 여러 메모의 색상 보존, 32px 목록과 설정 중 타이머 정지를 확인한다.
+실제 키보드 단축키의 한/영 입력, focus, repeat와 다른 앱 전환은 별도 검증한다. CDP 주입 검사는 실제 키보드 검증을 대체하지 않는다.
 TypeScript, 변경 코드 lint, static export, Rust test, Windows release build와 installer 생성이 통과해야 한다.
 
 사용자 검증: 서버 종료 및 네트워크 차단 상태에서 모든 화면, 저장 성공 후 초기화,
