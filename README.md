@@ -3,6 +3,13 @@
 폰트와 화면 브랜드를 교체하고 메시지를 저장하는 **Windows 오프라인 앱**입니다. 기본 프리셋은 대조시장입니다.
 설치 후 앱 아이콘을 실행하면 됩니다. 사용 시 Node.js, 별도 서버, 인터넷 연결이 필요하지 않습니다.
 
+## 사용자 매뉴얼
+
+비개발자 고객 및 행사 운영 담당자를 위한 설치·사용·설정·초기화 안내서입니다.
+
+- **PDF 매뉴얼 (배포·인쇄용 A4)**: [Market_Font_Lab_사용자_매뉴얼.pdf](docs/Market_Font_Lab_사용자_매뉴얼.pdf)
+- **HTML 원본 (스크린샷 base64 내장)**: [user-manual.html](docs/user-manual.html)
+
 ## 지원 플랫폼과 배포 방향
 
 | 플랫폼 | 설치본 | 현재 상태 |
@@ -154,7 +161,7 @@ snapshot을 앱 DB 위치에 복사합니다. 앱을 다시 실행해 메모를 
 - `src-tauri/`: Rust 앱, capabilities, 앱 DB migration, 아이콘과 배포 설정
 - `public/images/`, `public/fonts/`: 앱에 포함되는 이미지와 폰트
 - `tests/`: 임시 SQLite에서 메모 서비스와 CLI 검증
-- `docs/PRD.md`, `docs/TRD.md`: 요구사항과 아키텍처
+- `docs/PRD.md`, `docs/TRD.md`, `docs/Market_Font_Lab_사용자_매뉴얼.pdf`, `docs/user-manual.html`: 요구사항·아키텍처 문서와 고객용 사용자 매뉴얼
 
 앱은 HTTP API나 Server Actions를 사용하지 않습니다. SQL에 값을 binding하며, styles JSON과 색상·크기를 Zod로 검증합니다.
 DOMPurify로 HTML을 제거한 뒤 plain text를 저장하고 React escaping으로 표시합니다. Drizzle과 better-sqlite3는 개발 도구에서만 사용합니다.
