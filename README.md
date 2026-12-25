@@ -22,7 +22,7 @@
 - 체험 화면에서 20초 무활동 시 홈 복귀; 입력·터치 시 초기화, 설정 창을 연 동안 일시 정지
 - 처음 화면 오른쪽 아래 **앱 설정** 버튼: 작성 스타일은 변경 즉시 SQLite에 자동 저장
 - 설정은 작성 중·이후 모든 메모에 적용하고 화면 이동·앱 재실행 후 복원
-- 처음 화면·체험 화면에서 `Ctrl+Alt+M` 또는 `F2`로 같은 설정 창을 열고 닫음. Windows native 단축키는 앱 focus 시 등록하고 다른 앱으로 이동하면 해제
+- 앱의 모든 화면에서 `Ctrl+Alt+M` 또는 `F2`로 같은 설정 창을 열고 닫음. Windows native 단축키는 앱 focus 시 등록하고 다른 앱으로 이동하면 해제
 - 메모보기는 글자 크기 32px 고정, 폰트·글자색·배경색·굵기·기울임은 각 메모를 저장할 당시 값으로 표시
 
 ## 폰트·브랜드 교체와 데이터 관리
@@ -30,7 +30,7 @@
 **앱 설정 → 폰트·브랜드**에서 체험 이름, 폰트 이름, 작성 안내·미리보기 문구와 다음 파일을 선택합니다.
 
 - 체험 폰트: TTF, OTF, WOFF, WOFF2 / 파일당 20MB
-- 첫 화면 배경, 체험 시작 버튼 이미지, 작성 화면 배너와 작성 화면의 뒤로 가기·메모 보기·저장하기 버튼: PNG, JPEG, WebP, SVG / 파일당 10MB
+- 첫 화면 전체 배경, 체험 시작 버튼 이미지, 작성 화면 배너와 작성 화면의 뒤로 가기·메모 보기·저장하기 버튼: PNG, JPEG, WebP, SVG / 파일당 10MB
 
 이미지는 확대해도 선명한 SVG를 권장하며 버튼은 투명 배경을 권장합니다. 설정 화면에서 각 이미지의 권장 크기와 표시 비율을 확인할 수 있습니다. 크기는 권장값으로, 다른 크기도 사용할 수 있습니다.
 
@@ -50,8 +50,9 @@ DB·폰트·이미지·설정은 기기별로 독립 관리하며 자동 동기�
 
 ## Windows 설치와 실행
 
-개발자가 만든 `src-tauri/target/release/bundle/nsis/*-setup.exe`를 실행해 설치합니다.
-설치 파일에는 화면, SVG, 폰트와 WebView2 오프라인 설치 프로그램이 포함됩니다.
+`npm run app:build`로 생성한 `src-tauri/target/release/bundle/nsis/*-setup.exe` 파일 1개만 사용자 PC에 전달해 실행하면 설치됩니다.
+설치 파일에는 화면, 기본 SVG 이미지, 기본 폰트, SQLite 엔진과 WebView2 오프라인 설치 프로그램이 모두 포함됩니다(약 290 MiB). 개발 PC의 로컬 DB는 설치 파일에 포함되지 않으므로, 사용자 PC에서는 기본 대조시장 프리셋으로 시작합니다.
+별도 코드 서명 인증서가 없는 설치본은 Windows SmartScreen 경고가 표시될 수 있으며, 이 경우 **추가 정보 → 실행**을 눌러 진행합니다.
 설치 후 **Market Font Lab** 바로가기를 실행합니다. 앱 DB는 설치 폴더와 분리되어 업데이트 후에도 유지됩니다.
 
 uninstall은 설치 폴더와 하위 파일을 모두 삭제합니다. 설치 폴더에 직접 넣은 파일도 삭제되므로 보관할 파일은 다른 위치로 옮겨주세요. 메모·폰트·이미지 설정 DB는 기본 보존하며, uninstall의 **Delete app data** 옵션을 선택할 때만 제거합니다. 잠긴 설치 파일은 Windows 재부팅 후 제거될 수 있습니다. 업데이트는 설치 폴더 전체 정리를 수행하지 않습니다.
@@ -148,7 +149,7 @@ snapshot을 앱 DB 위치에 복사합니다. 앱을 다시 실행해 메모를 
 ## 구조와 기술
 
 - `src/app/`: Next.js App Router 화면; static export, React 19, Tailwind CSS, Radix UI
-- `src/lib/memos.ts`: 클라이언트 메모 서비스; Tauri SQL plugin, Zod, DOMPurify
+- `src/lib/`: `memos.ts`(클라이언트 메모 서비스; Tauri SQL plugin, Zod, DOMPurify), `app-settings.ts`(공통 스타일 설정), `branding.ts`(폰트·브랜드 자산 관리), `desktop-db.ts`(Tauri SQLite 연결)
 - `src/lib/db/`, `scripts/`, `drizzle/`: Node.js 전용 이전·백업·기존 DB migration 도구
 - `src-tauri/`: Rust 앱, capabilities, 앱 DB migration, 아이콘과 배포 설정
 - `public/images/`, `public/fonts/`: 앱에 포함되는 이미지와 폰트
@@ -163,16 +164,17 @@ DOMPurify로 HTML을 제거한 뒤 plain text를 저장하고 React escaping으�
 ```powershell
 npm test
 npm run app:test
-npm run app:smoke
-powershell -NoProfile -ExecutionPolicy Bypass -File tests/installer-smoke.ps1
 npx tsc --noEmit
 npm run lint
+npm run build
+npm run app:smoke
 npm run app:build
+powershell -NoProfile -ExecutionPolicy Bypass -File tests/installer-smoke.ps1
 ```
 
 Node 테스트는 실제 사용자 DB 대신 임시 파일을 사용합니다. Rust 테스트는 SQLx에서 schema 검증과 migration을 확인합니다.
-`app:smoke`는 static build 후 Windows WebView2에서 별도 테스트 앱 identifier와 DB로 오프라인 동작을 검사합니다. `.tools/native-smoke.png`에 화면을 남기며 테스트 프로세스와 DB는 종료·정리합니다.
-`installer-smoke.ps1`은 격리된 NSIS fixture에서 일반·설치본 경유 제거, 0.1.7 uninstaller 호환, 임시 실행 파일 정리, 취소·복사·실행 실패, 추가 파일·설치 폴더 제거, junction 외부 대상과 AppData 보존, 업데이트 후 새 파일 보존 및 위험 경로 차단을 검사합니다. NSIS 도구가 필요하므로 첫 native installer build 이후 실행합니다.
+`app:smoke`는 `npm run build`로 생성된 `out/`을 사용해 Windows WebView2에서 별도 테스트 앱 identifier와 DB로 오프라인 동작을 검사합니다. `.tools/native-*.png`에 화면을 남기며 테스트 프로세스와 DB는 종료·정리합니다.
+`installer-smoke.ps1`은 격리된 NSIS fixture에서 일반·설치본 경유 제거, 0.1.7 uninstaller 호환, 임시 실행 파일 정리, 취소·복사·실행 실패, 추가 파일·설치 폴더 제거, junction 외부 대상과 AppData 보존, 업데이트 후 새 파일 보존 및 위험 경로 차단을 검사합니다. NSIS 도구가 필요하므로 첫 `npm run app:build` 이후 실행합니다.
 전체 lint의 기존 legacy/UI 오류는 새 오류와 구분합니다.
 수동으로 서버 없이 실행, 네트워크 차단, 화면 이동, 저장·재실행, 스타일, 빈 입력과 저장 실패를 확인합니다.
 
